@@ -122,6 +122,8 @@ const INTER = props.INTER;
 const paving = createPaving({ scene, groundH, town, square: [FOUNTAIN[0] - 2, FOUNTAIN[1] - 4, 29], core: [FOUNTAIN[0] + 20, FOUNTAIN[1] - 10, 260], mobile: MOBILE });
 
 // ---------------- the walker
+progress(0.88, 'Figur modellieren …');
+await new Promise(r => setTimeout(r, 30));
 const hero = createHero();
 scene.add(hero.group);
 const P = { pos: new THREE.Vector3(FOUNTAIN[0] + 4.5, 0, FOUNTAIN[1] + 5.5), vel: new THREE.Vector3(), yaw: 0, grounded: true, vy: 0, jumpT: 0, sit: null, drinkT: 0, waveT: 0, crouch: 0, coyote: 0, lastStep: 0, fallFrom: 0 };

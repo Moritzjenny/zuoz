@@ -278,6 +278,83 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
       if (bb[2] - bb[0] > longL && bb[1] < baseY + 1.5) { longL = bb[2] - bb[0]; longest = wi; }
       return { n, r, d, T2, bb };
     });
+    // passages: two walls facing each other across a narrow gap under one roof (the survey's solids cannot carry the
+    // floors built over a passage). Close the open ends with a facade up to the roof, so that the house is whole.
+    {
+      const roofY = (x, z) => {
+        let best = -1e9;
+        for (const rf of m.roofs) for (let i = 0; i < rf.t.length; i += 3) {
+          const A = W[rf.t[i]], B = W[rf.t[i + 1]], Cc = W[rf.t[i + 2]];
+          const den = (B.z - Cc.z) * (A.x - Cc.x) + (Cc.x - B.x) * (A.z - Cc.z); if (Math.abs(den) < 1e-9) continue;
+          const l1 = ((B.z - Cc.z) * (x - Cc.x) + (Cc.x - B.x) * (z - Cc.z)) / den, l2 = ((Cc.z - A.z) * (x - Cc.x) + (A.x - Cc.x) * (z - Cc.z)) / den, l3 = 1 - l1 - l2;
+          if (l1 > -0.02 && l2 > -0.02 && l3 > -0.02) best = Math.max(best, l1 * A.y + l2 * B.y + l3 * Cc.y);
+        }
+        return best;
+      };
+      const low = planes.filter(p => p.bb[1] < baseY + 1.5 && p.bb[2] - p.bb[0] > 1.5);
+      const added = [];
+      for (let i = 0; i < low.length; i++) for (let j = 0; j < low.length; j++) {
+        const A = low[i], B = low[j];
+        if (i === j || A.n.dot(B.n) > -0.95) continue;
+        const gap = -B.d - A.d;
+        if (gap < 1.2 || gap > 7) continue;
+        const lo = Math.max(A.bb[0], -B.bb[2]), hi = Math.min(A.bb[2], -B.bb[0]);
+        if (hi - lo < 2) continue;
+        for (const [e, sg] of [[lo, -1], [hi, 1]]) {
+          const N = A.r.clone().multiplyScalar(sg);
+          const P1 = A.r.clone().multiplyScalar(e).addScaledVector(A.n, A.d), P2 = A.r.clone().multiplyScalar(e).addScaledVector(A.n, -B.d), M = P1.clone().add(P2).multiplyScalar(0.5);
+          // already closed by a wall of the house, or by one added before?
+          const closed = [...planes, ...added].some(q => Math.abs(q.n.dot(A.r)) > 0.9 && Math.abs(M.dot(q.n) - q.d) < 0.5 && M.dot(q.r) > q.bb[0] - 0.3 && M.dot(q.r) < q.bb[2] + 0.3);
+          if (closed) continue;
+          const t1 = roofY(P1.x, P1.z), t2 = roofY(P2.x, P2.z);
+          if (t1 < baseY + 2 || t2 < baseY + 2) continue;
+          const r = V3(N.z, 0, -N.x), d = M.dot(N);
+          let s1 = P1.dot(r), s2 = P2.dot(r), y1 = t1 - 0.05, y2 = t2 - 0.05;
+          if (s1 > s2) { [s1, s2] = [s2, s1]; [y1, y2] = [y2, y1]; }
+          const yb = baseY;
+          const T2 = [[[s1, yb], [s2, yb], [s2, y2]], [[s1, yb], [s2, y2], [s1, y1]]];
+          added.push({ n: N, r, d, T2, bb: bbox(T2.flat()) });
+        }
+      }
+      planes.push(...added);
+      // eaves with no wall beneath (a notch, an open corner under the roof): a wall under the roof's edge, set in a little
+      const gw = planes.filter(p => p.bb[1] < baseY + 1.5).map(p => { const a0 = p.r.clone().multiplyScalar(p.bb[0]).addScaledVector(p.n, p.d), a1 = p.r.clone().multiplyScalar(p.bb[2]).addScaledVector(p.n, p.d); return [a0.x, a0.z, a1.x, a1.z]; });
+      const segD = (x, z) => { let b = 1e9; for (const [x1, z1, x2, z2] of gw) { const ex = x2 - x1, ez = z2 - z1, L2 = ex * ex + ez * ez; let t = L2 > 0 ? ((x - x1) * ex + (z - z1) * ez) / L2 : 0; t = Math.max(0, Math.min(1, t)); b = Math.min(b, Math.hypot(x - x1 - ex * t, z - z1 - ez * t)); } return b; };
+      const ecount = new Map();
+      for (const rf of m.roofs) for (let i = 0; i < rf.t.length; i += 3) for (let e = 0; e < 3; e++) {
+        const i0 = rf.t[i + e], i1 = rf.t[i + (e + 1) % 3], k = rf.t[i + (e + 2) % 3], key = Math.min(i0, i1) + '_' + Math.max(i0, i1);
+        const o = ecount.get(key); if (o) o.n++; else ecount.set(key, { n: 1, i0, i1, k });
+      }
+      if (gw.length && m.kind === KIND.house) for (const { n: cnt, i0, i1, k } of ecount.values()) {
+        if (cnt !== 1) continue;
+        const A = W[i0], B = W[i1], Kp = W[k], L = Math.hypot(B.x - A.x, B.z - A.z);
+        if (L < 2.5) continue;
+        let ix = -(B.z - A.z) / L, iz = (B.x - A.x) / L;
+        if (ix * (Kp.x - A.x) + iz * (Kp.z - A.z) < 0) { ix = -ix; iz = -iz; }
+        // (an edge with another roof of the house just outside it is a step in the roof, not its outer edge)
+        const mx = (A.x + B.x) / 2 - ix * 0.6, mz = (A.z + B.z) / 2 - iz * 0.6;
+        if (roofY(mx, mz) > -1e8) continue;
+        const runs = []; let run = null;
+        const N = Math.ceil(L / 0.8);
+        for (let q = 0; q <= N; q++) {
+          const t = q / N, x = A.x + (B.x - A.x) * t + ix * 0.9, z = A.z + (B.z - A.z) * t + iz * 0.9;
+          const open = segD(x, z) > 1.7;
+          if (open) { if (!run) run = [t, t]; else run[1] = t; } else if (run) { runs.push(run); run = null; }
+        }
+        if (run) runs.push(run);
+        for (const [t0, t1] of runs) {
+          if ((t1 - t0) * L < 2) continue;
+          const q0 = V3(A.x + (B.x - A.x) * t0 + ix * 0.9, 0, A.z + (B.z - A.z) * t0 + iz * 0.9), q1 = V3(A.x + (B.x - A.x) * t1 + ix * 0.9, 0, A.z + (B.z - A.z) * t1 + iz * 0.9);
+          const y0 = roofY(q0.x, q0.z), y1 = roofY(q1.x, q1.z);
+          if (y0 < baseY + 2 || y1 < baseY + 2) continue;
+          const Nn = V3(-ix, 0, -iz), r = V3(Nn.z, 0, -Nn.x), d = q0.dot(Nn);
+          let s0 = q0.dot(r), s1 = q1.dot(r), h0 = y0 - 0.08, h1 = y1 - 0.08;
+          if (s0 > s1) { [s0, s1] = [s1, s0]; [h0, h1] = [h1, h0]; }
+          const T2 = [[[s0, baseY], [s1, baseY], [s1, h1]], [[s0, baseY], [s1, h1], [s0, h0]]];
+          planes.push({ n: Nn, r, d, T2, bb: bbox(T2.flat()) });
+        }
+      }
+    }
     const door = frontIdx >= 0 ? frontIdx : (old || hotel || modern) ? longest : -1;
     const P3 = (pl, s, y, dd = 0) => V3(pl.r.x * s + pl.n.x * (pl.d + dd), y, pl.r.z * s + pl.n.z * (pl.d + dd));
 
