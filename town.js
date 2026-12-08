@@ -22,15 +22,26 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const NAMED = [
   { name: 'San Luzi', at: [17, 44], kind: 2, info: 'Die Dorfkirche San Luzi: romanischer Kern um 1200, im 16. Jh. spätgotisch umgebaut. Die farbigen Glasfenster im Chor schuf Augusto Giacometti.' },
   { name: 'Turm San Luzi', at: [23.2, 41.5], kind: 3, info: 'Der Kirchturm von San Luzi mit seiner schlanken Nadelspitze – das Wahrzeichen von Zuoz. Die Uhr zeigt die echte Zeit.' },
-  { name: 'Crusch Alva', at: [-9, 65], info: 'Crusch Alva («Weisses Kreuz»): das ehemalige Rechtswirtshaus, in dem Richter und Ratsherren des Oberengadins tagten. Die Fassade trägt ihre Wappen.' },
-  { name: 'Chesa Planta', at: [-30, 33], info: 'Chesa Planta: das Doppelhaus der Familie von Planta, der mächtigsten Familie des Oberengadins. Ihr Zeichen: die Bärentatze.' },
+  { name: 'Crusch Alva', at: [-9, 65], look: { roof: '#77736c', wall: '#c8a46c', shutter: 2, band: 'white', quoins: 'white', arms: 18, medal: true, arcade: 3, sign: 'HOTEL CRUSCH ALVA', chimneys: 1 }, info: 'Crusch Alva («Weisses Kreuz»): das ehemalige Rechtswirtshaus, in dem Richter und Ratsherren des Oberengadins tagten. Die Fassade trägt ihre Wappen.' },
+  { name: 'Chesa Planta', at: [-30, 33], look: { roof: '#6e7174', wall: '#dccb9c', shutter: 0, band: 'grey', plinth: 0.65, erker: 0.28, stair: 0.8, chimneys: 4, frame: [0.9, 0.9, 0.88] }, info: 'Chesa Planta: das Doppelhaus der Familie von Planta, der mächtigsten Familie des Oberengadins. Ihr Zeichen: die Bärentatze.' },
   { name: 'Tuor Planta', at: [-2.9, 26.1], info: 'Der Planta-Turm (Tuor): ein Wohnturm aus dem 13. Jh., Stammsitz der Planta. 1903 erhöht, mit Zinnenkranz und Zeltdach; an der Nordseite die Wappen der Drei Bünde.' },
-  { name: 'Plaz 8', at: [-63.9, 2.1] }, { name: 'Plaz 6/7', at: [-93.9, 21.2] }, { name: 'Plaz 4/5', at: [-74, 62] }, { name: 'Plaz 1-3', at: [-40, 73] },
+  { name: 'Plaz 8', at: [-63.9, 2.1], look: { wall: '#ddb999', shutter: 3, band: 'white', chimneys: 2 } },
+  { name: 'Chesa Cumünela', at: [-93.9, 21.2], look: { wall: '#d8ae98', shutter: 1, band: 'white', erker: 0.5, sign: 'CHESA CUMÜNELA', chimneys: 2 }, info: 'Chesa Cumünela: das Gemeindehaus von Zuoz an der Westseite der Plaz, mit Erker und Türmchen.' },
+  { name: 'Plaz 4/5', at: [-74, 62], look: { roof: '#74726e', wall: '#e3d8b6', shutter: 0, band: 'grey', chimneys: 2, plinth: 0.4 } },
+  { name: 'Bacharia Robbi', at: [-40, 73], look: { roof: '#6c6a66', wall: '#a58f72', shutter: 1, band: 'pediment', quoins: 'white', arcade: 3, sign: 'BACHARIA ROBBI', erker: 0.75, chimneys: 2 }, info: 'Plaz 1–3: das braune Haus mit den drei Rundbogen im Erdgeschoss – die Metzgerei (Bacharia) am Dorfplatz.' },
   { name: 'Chasa Pult', at: [-20.8, -79.9], info: 'Chasa Pult an der Dorfstrasse: orangerot verputzt, eines der ältesten Häuser oberhalb des Platzes.' },
   { name: 'Santa Chatrigna', at: [56, -115.9], kind: 4, info: 'Santa Chatrigna: gotische Kirche oberhalb des Dorfes.' },
   { name: 'San Bastiaun', at: [-51.3, 297.5], kind: 4, info: 'San Bastiaun: die spätromanische Kapelle am unteren Dorfende, ockergelb, mit rundbogiger Tür.' },
   { name: 'Lyceum Alpinum', at: [12, -288], info: 'Das Lyceum Alpinum: das international bekannte Internat auf der Terrasse über dem Dorf (gegründet 1904).' },
 ];
+
+// the old houses around the centre, as they are painted: ochre, yellow, golden brown, salmon, white; shutters
+const CENTRE_PAL = ['#e0cd9c', '#d9c393', '#cdb084', '#efe8d8', '#e8dcc0', '#dcb99f', '#b99b7a', '#f2ede3', '#e5d4a8', '#d6c6ac'];
+function autoLook(R) {
+  return { wall: CENTRE_PAL[Math.floor(R(70) * CENTRE_PAL.length)], shutter: R(71) < 0.7 ? [0, 0, 0, 1, 2, 3][Math.floor(R(72) * 6)] : -1,
+    band: ['white', 'grey', 'white', null][Math.floor(R(73) * 4)], quoins: R(74) < 0.35 ? 'white' : R(74) < 0.6 ? 'sg' : null, sg: R(75) < 0.3 ? 0 : -1, chimneys: R(76) < 0.5 ? 2 : 1 };
+}
+const hex = h => { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
 
 // ---------------------------------------------------------------- 2D polygon helpers (convex pieces)
 function clip(poly, a, b, c) {                      // keep a*x + b*y + c >= 0
@@ -78,7 +89,7 @@ class Acc {
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.b = []; }
   tri(a, b, c, n, ua, ub, uc, col, base = 0) {
     this.p.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-    for (let k = 0; k < 3; k++) { this.n.push(n.x, n.y, n.z); this.c.push(col[0], col[1], col[2]); this.b.push(base); }
+    for (let k = 0; k < 3; k++) { this.n.push(n.x, n.y, n.z); this.c.push(col[0], col[1], col[2]); this.b.push(Array.isArray(base) ? base[k] : base); }
     this.uv.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]);
   }
   quad(a, b, c, d, n, ua, ub, uc, ud, col, base) { this.tri(a, b, c, n, ua, ub, uc, col, base); this.tri(a, c, d, n, ua, uc, ud, col, base); }
@@ -121,11 +132,11 @@ function wallMaterial(tex, opts = {}) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aBase; varying float vH; varying vec3 vWP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vH = vWP.y - aBase;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH; varying vec3 vWP;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
+      .replace('#include <color_fragment>', `#include <color_fragment>
         if (vH > -1000.0) {
           // the plinth: grey rough plaster up to knee height; splashes of dirt above it; streaks under the eaves
           float pl = smoothstep(0.72, 0.66, vH);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.41, 0.39) * (0.8 + 0.4 * texture2D(map, vMapUv * 1.7).g), pl);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.355, 0.34) * (0.75 + 0.45 * texture2D(map, vMapUv * 1.7).g), pl);
           diffuseColor.rgb *= mix(0.80, 1.0, smoothstep(0.0, 1.8, vH));
           float st = texture2D(map, vec2(vWP.x * 0.31 + vWP.z * 0.29, vWP.y * 0.02)).r;
           diffuseColor.rgb *= 1.0 - 0.06 * smoothstep(0.85, 0.95, st);
@@ -171,6 +182,8 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
     quoin: new THREE.MeshStandardMaterial({ map: quoinT, vertexColors: true, roughness: 0.95, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     frieze: new THREE.MeshStandardMaterial({ map: friezeT, vertexColors: true, roughness: 0.95, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
+  MAT.shutter = new THREE.MeshStandardMaterial({ map: TX.shutterAtlas(), vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+  MAT.arms = new THREE.MeshStandardMaterial({ map: TX.armsAtlas(), vertexColors: true, roughness: 0.8, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   MAT.wallWood = wallMaterial({ map: woodT, normal: null }, { normalMap: null });
   MAT.wallWood.customProgramCacheKey = () => 'zuoz-wall-wood';
 
@@ -188,8 +201,8 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
   }
   // solid things one can stand on or bump into: boxes (with a top) and circles
   const SOLIDS = [];
-  const DOORS = [];
-  let curFrame = [0.3, 0.2, 0.13], curShutter = [0.16, 0.3, 0.2];
+  const DOORS = [], stairs = [], erkers = [], signs = [];
+  let curFrame = [0.3, 0.2, 0.13], curShutter = [0.16, 0.3, 0.2], curCell = 0;
   const frameColFor = () => curFrame, shutterFor = () => curShutter;
 
   // ---------------- what each building is
@@ -226,8 +239,10 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
     const modern = style === ST.modern || (style === ST.rule && m.age >= 4);
     const barn = style === ST.barn || style === ST.shed || (small && !church && !tower && !chapel);
     const woodClad = barn && m.age >= 2 || (modern && R(1) < 0.35);
+    const dCentre = Math.hypot(m.x - center[0], m.z - center[1]);
+    const look = named.get(m)?.look || (old && !keep && !barn && m.kind === KIND.house && dCentre < 170 ? autoLook(R) : null);
     // the colour of the plaster
-    let wc = m.wall;
+    let wc = look ? hex(look.wall) : m.wall;
     if (!wc[0] && !wc[1] && !wc[2]) {
       const r = R(2);
       const PAL = old ? ['#f3efe5', '#f1ece0', '#eee8da', '#f4f1ea', '#ece3cf', '#e9dcc0', '#eadfd0', '#dfe2dc'] : modern ? ['#efeeea', '#e6e3dc', '#d9d6cf', '#ece8de'] : ['#f2eee4', '#efe3c8', '#e8d2b4', '#e3e6e2', '#f0ebe0', '#e9d9c4', '#dde3e4'];
@@ -236,12 +251,15 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
     }
     const wallCol = woodClad ? [0.55, 0.43, 0.32] : [lin(wc[0]) * 1.08, lin(wc[1]) * 1.08, lin(wc[2]) * 1.08];
     const baseY = m.y0;
-    const frameCol = old ? (R(3) < 0.5 ? [0.30, 0.20, 0.13] : [0.85, 0.84, 0.80]) : modern ? (R(3) < 0.5 ? [0.18, 0.18, 0.19] : [0.5, 0.36, 0.24]) : [0.88, 0.87, 0.84];
+    const frameCol = look?.frame ? look.frame : look ? (R(3) < 0.6 ? [0.88, 0.87, 0.84] : [0.36, 0.25, 0.16]) : old ? (R(3) < 0.5 ? [0.30, 0.20, 0.13] : [0.85, 0.84, 0.80]) : modern ? (R(3) < 0.5 ? [0.18, 0.18, 0.19] : [0.5, 0.36, 0.24]) : [0.88, 0.87, 0.84];
     const shutterCol = [[0.16, 0.30, 0.2], [0.33, 0.33, 0.33], [0.36, 0.14, 0.1], [0.12, 0.22, 0.32]][Math.floor(R(4) * 4)];
-    const hasShutters = !old && !church && !tower && !chapel && !hall && !barn && (hotel || (!modern && R(5) < 0.7) || (modern && R(5) < 0.25));
-    const sgKind = old ? (R(6) < 0.25 ? -1 : Math.floor(R(7) * 3)) : (!modern && R(6) < 0.3 ? 0 : -1);
-    const quoined = (old || (style === ST.patrician)) && R(8) < 0.8 && !barn;
-    curFrame = frameCol; curShutter = shutterCol;
+    const hasShutters = look ? look.shutter >= 0 : !old && !church && !tower && !chapel && !hall && !barn && (hotel || (!modern && R(5) < 0.7) || (modern && R(5) < 0.25));
+    const sgKind = look ? (look.sg ?? -1) : old ? (R(6) < 0.25 ? -1 : Math.floor(R(7) * 3)) : (!modern && R(6) < 0.3 ? 0 : -1);
+    const quoined = look ? look.quoins === 'sg' : (old || (style === ST.patrician)) && R(8) < 0.8 && !barn;
+    const whiteQuoins = look?.quoins === 'white';
+    const plinthOff = look ? (look.plinth ?? 0.3) : 0;
+    const gb = (...ps) => ps.map(p => groundH(p.x, p.z) + plinthOff);
+    curFrame = frameCol; curShutter = shutterCol; curCell = look ? Math.max(0, look.shutter) : [0, 2, 1, 2][Math.floor(R(4) * 4)];
 
     // ---------------- walls
     const frontIdx = m.front < 255 ? m.front : -1;
@@ -283,14 +301,39 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
           const inner = shape(x0, x1, y0, y1, o.arch, 10);
           holes.push({ x0, x1, y0, y1, outer, inner, ob: bbox(outer), ...o });
         };
-        const clear = (x0, x1, y0, y1) => holes.every(h => x1 < h.ob[0] - 0.35 || x0 > h.ob[2] + 0.35 || y1 < h.ob[1] - 0.3 || y0 > h.ob[3] + 0.3);
+        const blocks = [];
+        const clear = (x0, x1, y0, y1) => holes.every(h => x1 < h.ob[0] - 0.35 || x0 > h.ob[2] + 0.35 || y1 < h.ob[1] - 0.3 || y0 > h.ob[3] + 0.3) && blocks.every(b => x1 < b[0] || x0 > b[2] || y1 < b[1] || y0 > b[3]);
+        const lk = wi === door ? look : null;
+        // the floors at this wall: the house stands on a slope, its ground floor here is the storey at the ground
+        const Hs = 2.65, gW = ground((bb[0] + bb[2]) / 2), flG = baseY + 0.15 + Math.max(0, Math.ceil((gW - 0.45 - baseY - 0.15) / Hs)) * Hs, fl1 = flG + Hs;
+        // the outside stair up to the door on the first floor (Chesa Planta)
+        if (lk?.stair && L > 10) {
+          const sd = bb[0] + L * lk.stair, g = ground(sd), rise = Math.max(1.2, fl1 - 0.75 - g);
+          if (rectIn(sd - 0.6, sd + 0.6, g + rise + 0.05, g + rise + 2.3, 0.2)) {
+            add(sd - 0.6, sd + 0.6, g + rise + 0.02, g + rise + 2.3, { kind: 'door', arch: false, depth: 0.35, fs: 0.02, ft: 0.02 });
+            blocks.push([sd - 5.2, g - 1, sd + 1.2, g + rise + 2.6]);
+            stairs.push({ pl, sd, g, rise, C });
+          }
+        }
+        if (lk?.erker && L > 6) {
+          const se = bb[0] + L * lk.erker, y0 = fl1 + 0.35;
+          if (rectIn(se - 1.2, se + 1.2, y0 - 0.9, y0 + 2.3, 0.1) && clear(se - 1.2, se + 1.2, y0 - 0.9, y0 + 2.3)) { blocks.push([se - 1.5, y0 - 1.1, se + 1.5, y0 + 2.6]); erkers.push({ pl, se, y0, C, col: wallCol, flowers: lk.wall === '#dccb9c' }); }
+        }
+        // round arches along the ground floor (shops, the restaurant)
+        if (lk?.arcade && L > 8) {
+          const nA = lk.arcade, gap = Math.min(3.0, (L - 2) / nA);
+          for (let i = 0; i < nA; i++) {
+            const sa = (bb[0] + bb[2]) / 2 + (i - (nA - 1) / 2) * gap, g = Math.max(bb[1] + 0.02, ground(sa) + 0.02), w = Math.min(2.0, gap - 0.7);
+            if (rectIn(sa - w / 2, sa + w / 2, g + 0.3, g + 2.8, 0.15) && clear(sa - w / 2, sa + w / 2, g, g + 2.8)) add(sa - w / 2, sa + w / 2, g, g + 2.8, { kind: 'win', arch: true, depth: 0.45, fs: 0.06, ft: 0.04, arcade: true, band: 'white', curtain: 0.5, shopDoor: i === (nA >> 1) });
+          }
+        }
         // the entrance on the street side
-        if (wi === door && !church && !tower && m.kind === KIND.house && L > 3) {
+        if (wi === door && !church && !tower && m.kind === KIND.house && L > 3 && !lk?.arcade) {
           const gate = old && !barn && L > 6;
           const w = gate ? 2.1 + R(10) * 0.4 : barn ? 2.4 : 1.15, h = gate ? 2.9 : barn ? 2.6 : 2.25;
           for (const f of [0.5, 0.35, 0.65, 0.25, 0.75]) {
             const s = bb[0] + L * f + (R(11) - 0.5) * L * 0.08, gl = Math.max(bb[1] + 0.02, ground(s) + 0.02);
-            if (rectIn(s - w / 2, s + w / 2, gl + 0.15, gl + h, 0.25) || rectIn(s - w / 2, s + w / 2, gl + 0.6, gl + h, 0.25) && inside(s, gl + 0.05)) {
+            if ((rectIn(s - w / 2, s + w / 2, gl + 0.15, gl + h, 0.25) || rectIn(s - w / 2, s + w / 2, gl + 0.6, gl + h, 0.25) && inside(s, gl + 0.05)) && clear(s - w / 2, s + w / 2, gl, gl + h)) {
               add(s - w / 2, s + w / 2, gl, gl + h, { kind: 'door', arch: gate, depth: gate ? 0.55 : 0.3, fs: gate ? 0.12 : 0.02, ft: gate ? 0.06 : 0.02, gate });
               break;
             }
@@ -326,6 +369,9 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
             if (fl + 1.6 > top) break;
             let w, h, sill, gap, depth, fs = 0, ft = 0, fb = 0;
             if (barn) { w = 0.5; h = 0.5; sill = 1.5; gap = 4.2; depth = 0.12; }
+            else if (old && look) {
+              w = 0.86 + R(20 + k) * 0.1; h = 1.2; sill = k === 0 ? 1.1 : 0.9; gap = 2.45 + R(22) * 0.3; depth = 0.36; fs = 0.1; ft = 0.08; fb = 0.12;
+            }
             else if (old) {
               const tiny = k === 0;
               w = tiny ? 0.45 : 0.72 + R(20 + k) * 0.22; h = tiny ? 0.5 : 0.9 + R(21 + k) * 0.2; sill = tiny ? 1.45 : 0.95; gap = tiny ? 3.4 : 2.5 + R(22 + k) * 0.6; depth = tiny ? 0.5 : 0.62;
@@ -336,18 +382,30 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
             const nW = Math.floor((L - 0.8) / gap);
             for (let i = 0; i < nW; i++) {
               let s = bb[0] + (L - (nW - 1) * gap) / 2 + i * gap;
-              if (old) s += (R(30 + i * 7 + k * 13) - 0.5) * 0.7;
+              if (old && !look) s += (R(30 + i * 7 + k * 13) - 0.5) * 0.7;
               const y0 = fl + sill + (old ? (R(31 + i * 3 + k) - 0.5) * 0.2 : 0);
               // not below the ground (the walls run into the slope), not into the roof
               const g0 = Math.max(ground(s - w / 2 - fs), ground(s + w / 2 + fs));
               if (y0 - fb < g0 + 0.35) continue;
               if (!rectIn(s - w / 2, s + w / 2, y0, y0 + h, old ? 0.45 : 0.3) || !clear(s - w / 2, s + w / 2, y0, y0 + h)) continue;
-              if (old && R(32 + i * 5 + k * 3) < 0.12) continue;           // the old houses: irregular, a bay left blind now and then
-              add(s - w / 2, s + w / 2, y0, y0 + h, { kind: 'win', depth, fs, ft, fb, storey: k, grille: old && k === 0, shutters: hasShutters && !barn && k > 0 || (hasShutters && k === 0 && y0 - g0 > 0.6), sgk: sgKind, flowers: !barn && !modern && k >= 1 && k <= 2 && R(33 + i + k * 11) < (old ? 0.3 : 0.18), curtain: R(34 + i * 2 + k) });
+              if (old && !look && R(32 + i * 5 + k * 3) < 0.12) continue;           // the old houses: irregular, a bay left blind now and then
+              add(s - w / 2, s + w / 2, y0, y0 + h, { kind: 'win', depth, fs, ft, fb, storey: k, band: look?.band, grille: old && k === 0, shutters: hasShutters && !barn && k > 0 || (hasShutters && k === 0 && y0 - g0 > 0.6), sgk: sgKind, flowers: !barn && !modern && k >= 1 && k <= 2 && R(33 + i + k * 11) < (look ? 0.55 : old ? 0.3 : 0.18), curtain: R(34 + i * 2 + k) });
             }
           }
+          // the row of coats of arms between the first and the second floor (Crusch Alva)
+          if (lk?.arms) {
+            const y = fl1 + Hs + 0.12, sp = 0.78, n0 = Math.min(lk.arms, Math.floor((L - 1.6) / sp));
+            for (let i = 0; i < n0; i++) { const sa = (bb[0] + bb[2]) / 2 + (i - (n0 - 1) / 2) * sp; if (inside(sa, y + 0.4) && inside(sa, y - 0.4) && holes.every(h => sa + 0.3 < h.ob[0] || sa - 0.3 > h.ob[2] || y + 0.3 < h.ob[1] || y - 0.3 > h.ob[3])) armsQuad(C, pl, sa, y, 0.56, i); }
+          }
+          // white medallions between the windows of the upper floors
+          if (lk?.medal) {
+            const ws = holes.filter(h => h.kind === 'win' && h.storey >= 2).sort((a, b) => a.x0 - b.x0);
+            for (let i = 0; i < ws.length - 1; i++) { const a = ws[i], b = ws[i + 1]; if (Math.abs(a.y0 - b.y0) > 0.3 || b.x0 - a.x1 < 1.0) continue; const sa = (a.x1 + b.x0) / 2, y = (a.y0 + a.y1) / 2; disc(C, pl, sa, y, 0.24); }
+          }
+          // the name painted on the front
+          if (lk?.sign) { const y = fl1 - 0.2, wS = Math.min(L * 0.6, lk.sign.length * 0.32); if (inside((bb[0] + bb[2]) / 2, y)) signs.push({ pl, s: (bb[0] + bb[2]) / 2, y, w: wS, text: lk.sign }); }
           // a coat of arms over the door / on the front, for the houses that have them
-          if ((m.flags & 1 || named.get(m)?.name === 'Chesa Planta') && wi === door) {
+          if (!look && (m.flags & 1) && wi === door) {
             const nA = m.flags & 1 ? 4 : 1, sz = 0.85, y = baseY + 2.9 + 1.3, s0 = (bb[0] + bb[2]) / 2 - (nA - 1) / 2 * 1.2;
             for (let i = 0; i < nA; i++) { const s = s0 + i * 1.2; if (inside(s, y) && clear(s - sz / 2, s + sz / 2, y - sz / 2, y + sz / 2)) decalQuad(C, pl, s - sz / 2, s + sz / 2, y - sz / 2, y + sz / 2, 'arms', i % 3); }
           }
@@ -363,15 +421,16 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
 
       // ---- the wall itself, holes cut out (close by); far away the plain wall with the openings painted on
       const wallLayer = holes.length ? 'n' : 'b';
+      if (!holes.length) for (const t of T2) { const q0 = P3(pl, t[0][0], t[0][1]), q1 = P3(pl, t[1][0], t[1][1]), q2 = P3(pl, t[2][0], t[2][1]); acc(C, woodClad ? 'wallWood' : 'wall', 'b').tri(q0, q1, q2, n, [t[0][0] * 0.5, t[0][1] * 0.5], [t[1][0] * 0.5, t[1][1] * 0.5], [t[2][0] * 0.5, t[2][1] * 0.5], wallCol, gb(q0, q1, q2)); }
       if (holes.length) {
         const fa = acc(C, woodClad ? 'wallWood' : 'wall', 'f');
-        for (const t of T2) fa.tri(P3(pl, t[0][0], t[0][1]), P3(pl, t[1][0], t[1][1]), P3(pl, t[2][0], t[2][1]), n, [t[0][0] * 0.5, t[0][1] * 0.5], [t[1][0] * 0.5, t[1][1] * 0.5], [t[2][0] * 0.5, t[2][1] * 0.5], wallCol, baseY);
+        for (const t of T2) { const q0 = P3(pl, t[0][0], t[0][1]), q1 = P3(pl, t[1][0], t[1][1]), q2 = P3(pl, t[2][0], t[2][1]); fa.tri(q0, q1, q2, n, [t[0][0] * 0.5, t[0][1] * 0.5], [t[1][0] * 0.5, t[1][1] * 0.5], [t[2][0] * 0.5, t[2][1] * 0.5], wallCol, gb(q0, q1, q2)); }
         for (const h of holes) {
           const isDoor = h.kind === 'door', g = acc(C, isDoor ? 'wood' : 'glass', 'f');
           fan(g, pl, h.outer, 0.006, isDoor ? [0.35, 0.24, 0.15] : [0.025, 0.03, 0.035]);
         }
       }
-      let polys = T2.map(t => t.map(p => [p[0], p[1]]));
+      let polys = holes.length ? T2.map(t => t.map(p => [p[0], p[1]])) : [];
       for (const h of holes) { const nxt = []; for (const P of polys) for (const q of subtract(P, h.outer, h.ob)) nxt.push(q); polys = nxt; }
       const k = 0.5;
       const wAcc = acc(C, woodClad ? 'wallWood' : 'wall', wallLayer);
@@ -379,12 +438,26 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
         if (P.length < 3) continue;
         const p0 = P3(pl, P[0][0], P[0][1]);
         for (let i = 1; i < P.length - 1; i++) {
-          wAcc.tri(p0, P3(pl, P[i][0], P[i][1]), P3(pl, P[i + 1][0], P[i + 1][1]), n, [P[0][0] * k, P[0][1] * k], [P[i][0] * k, P[i][1] * k], [P[i + 1][0] * k, P[i + 1][1] * k], wallCol, baseY);
+          const q1 = P3(pl, P[i][0], P[i][1]), q2 = P3(pl, P[i + 1][0], P[i + 1][1]);
+          wAcc.tri(p0, q1, q2, n, [P[0][0] * k, P[0][1] * k], [P[i][0] * k, P[i][1] * k], [P[i + 1][0] * k, P[i + 1][1] * k], wallCol, gb(p0, q1, q2));
         }
       }
       // ---- each opening: the reveal, the frame, the pane or the door
       for (const h of holes) opening(C, pl, h, wallCol, baseY);
 
+      // ---- painted white corner blocks, long and short in turn
+      if (detail && whiteQuoins && L > 2.5) {
+        for (const [s0, dir] of [[bb[0], 1], [bb[2], -1]]) {
+          let y0 = 1e9, y1 = -1e9;
+          for (let y = bb[1]; y <= bb[3]; y += 0.25) if (inside(s0 + dir * 0.3, y)) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+          if (y1 - y0 < 2) continue;
+          const qa = acc(C, 'wall', 'b');
+          for (let y = Math.max(y0, ground(s0) + 0.9 + plinthOff), i = 0; y < y1 - 0.5; y += 0.44, i++) {
+            const w = i % 2 ? 0.36 : 0.62, a = P3(pl, s0, y, 0.014), b = P3(pl, s0 + dir * w, y, 0.014), c = P3(pl, s0 + dir * w, y + 0.38, 0.014), d = P3(pl, s0, y + 0.38, 0.014);
+            if (dir > 0) qa.quad(a, b, c, d, n, [0, 0], [w, 0], [w, 0.4], [0, 0.4], [0.86, 0.85, 0.81], -1e4); else qa.quad(b, a, d, c, n, [0, 0], [w, 0], [w, 0.4], [0, 0.4], [0.86, 0.85, 0.81], -1e4);
+          }
+        }
+      }
       // ---- sgraffito: corner blocks at the two ends, the frieze under the eaves
       if (detail && quoined && L > 2.5 && !woodClad) {
         for (const [s, dir] of [[bb[0], 1], [bb[2], -1]]) {
@@ -426,7 +499,7 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
       const cd = V3().crossVectors(n, dd).normalize();
       // the photo's colour of the roof, against the mean of the texture
       const lum = (rf.c[0] * 0.3 + rf.c[1] * 0.59 + rf.c[2] * 0.11);
-      const k = slab ? 2.2 : 1.6, cc = [Math.min(1.3, lin(rf.c[0]) * k), Math.min(1.3, lin(rf.c[1]) * k), Math.min(1.3, lin(rf.c[2]) * k)];
+      const rc = look?.roof ? hex(look.roof) : rf.c, k = look?.roof ? 1.0 : slab ? 1.8 : 1.5, cc = [Math.min(1.3, lin(rc[0]) * k), Math.min(1.3, lin(rc[1]) * k), Math.min(1.3, lin(rc[2]) * k)];
       if (lum < 40) { cc[0] *= 1.2; cc[1] *= 1.2; cc[2] *= 1.2; }
       const uv = p => [p.dot(cd) / 4, -p.dot(dd) / 4];
       const under = acc(C, 'wood');
@@ -457,14 +530,25 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
         ed.quad(a, b, b2, a2, en, [0, 0], [L / 2, 0], [L / 2, 0.1], [0, 0.1], [0.36, 0.27, 0.2], -1e4);
       }
     }
-    // a chimney on the old houses: a chunky whitewashed stack on the ridge with a little slab roof
+    // chimneys: tall whitewashed stacks along the ridge with a little roof (the old houses of the centre have several)
     if (detail && (old || (!modern && R(60) < 0.4)) && !barn && m.kind === KIND.house && m.roofs.length) {
       let top = W[0]; for (const p of W) if (p.y > top.y) top = p;
+      const ridge = W.filter(p => p.y > top.y - 1.2);
+      let ra = ridge[0], rb = ridge[0], best = 0;
+      for (const a of ridge) for (const b of ridge) { const d = Math.hypot(a.x - b.x, a.z - b.z); if (d > best) { best = d; ra = a; rb = b; } }
       let cx = 0, cz = 0; for (const p of W) { cx += p.x; cz += p.z; } cx /= W.length; cz /= W.length;
-      const f = 0.25 + R(61) * 0.3, x = top.x + (cx - top.x) * f, z = top.z + (cz - top.z) * f;
-      const hy = old ? 0.85 : 0.6, w = old ? 0.55 : 0.35;
-      box(acc(C, 'wall'), x, top.y + 0.2, z, w, hy, w * 0.8, Math.atan2(cx - top.x, cz - top.z), wallCol, 0.5);
-      box(acc(C, 'roofSlab'), x, top.y + 0.2 + hy + 0.08, z, w + 0.12, 0.05, w * 0.8 + 0.12, Math.atan2(cx - top.x, cz - top.z), [0.55, 0.55, 0.55], 0.3);
+      const nC = look?.chimneys ?? (best > 14 ? 2 : 1);
+      const yaw = Math.atan2(rb.x - ra.x, rb.z - ra.z);
+      for (let i = 0; i < nC; i++) {
+        const f = nC === 1 ? 0.35 + R(61) * 0.3 : 0.15 + 0.7 * i / (nC - 1);
+        const side = (i % 2 ? 1 : -1) * (1.2 + R(62 + i) * 1.2);
+        let x = ra.x + (rb.x - ra.x) * f + Math.cos(yaw) * side * 0.4, z = ra.z + (rb.z - ra.z) * f - Math.sin(yaw) * side * 0.4;
+        if (best < 1) { x = top.x + (cx - top.x) * 0.3; z = top.z + (cz - top.z) * 0.3; }
+        const hy = old ? 1.05 : 0.6, w = old ? 0.45 : 0.32, yb = top.y - 0.6;
+        box(acc(C, 'wall'), x, yb + hy, z, w, hy, w * 0.85, yaw, [0.82, 0.8, 0.76], 0.5);
+        box(acc(C, 'roofSheet'), x, yb + hy * 2 + 0.18, z, w + 0.1, 0.03, w * 0.85 + 0.1, yaw, [0.4, 0.4, 0.4], 0.3);
+        for (const sx of [-1, 1]) box(acc(C, 'wall'), x + Math.cos(yaw) * sx * (w - 0.05), yb + hy * 2 + 0.08, z - Math.sin(yaw) * sx * (w - 0.05), 0.05, 0.08, w * 0.8, yaw, [0.78, 0.76, 0.72], 0.5);
+      }
     }
     // an open roof on posts: the posts
     if (m.kind === KIND.open) {
@@ -478,6 +562,69 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
       }
     }
     if (m.name) LANDMARKS.push({ m, name: m.name, info: named.get(m).info, x: m.x, z: m.z, y: m.y0, top: yTop });
+  }
+
+  // ---------------- the outside stairs: steps along the wall up to the door, a landing, an iron railing
+  for (const st of stairs) {
+    const { pl, sd, g, rise, C } = st, n = pl.n, yaw = Math.atan2(n.x, n.z);
+    const N = Math.max(5, Math.round(rise / 0.17)), run = 0.31, W = 1.15, land = 1.4;
+    const stone = acc(C, 'stone', 'b'), metal = acc(C, 'metal', 'b');
+    // landing in front of the door
+    const pL = P3(pl, sd, 0, W / 2 + 0.05);
+    box(stone, pL.x, g + rise / 2, pL.z, land / 2, rise / 2, W / 2, yaw, [0.78, 0.77, 0.74], 1, -1e4);
+    SOLIDS.push({ type: 'box', x: pL.x, z: pL.z, hx: land / 2, hz: W / 2, yaw, top: g + rise });
+    for (let i = 0; i < N; i++) {
+      const top = g + rise * (i + 1) / (N + 1), sc = sd - land / 2 - (N - i - 0.5) * run, p = P3(pl, sc, 0, W / 2 + 0.05);
+      box(stone, p.x, (g - 0.3 + top) / 2, p.z, run / 2 + 0.01, (top - g + 0.3) / 2, W / 2, yaw, [0.74, 0.73, 0.7], 1, -1e4);
+      SOLIDS.push({ type: 'box', x: p.x, z: p.z, hx: run / 2 + 0.01, hz: W / 2, yaw, top });
+    }
+    // the railing on the outer edge: posts and a rail following the slope
+    const s0 = sd - land / 2 - N * run, s1 = sd + land / 2, rail = [];
+    for (let i = 0; i <= N + 4; i++) {
+      const sc = s0 + (s1 - s0) * i / (N + 4), f = Math.min(1, Math.max(0, (sc - s0) / (N * run))), yb = g + rise * f, p = P3(pl, sc, 0, W + 0.02);
+      box(metal, p.x, yb + 0.45, p.z, 0.015, 0.45, 0.015, yaw, [0.1, 0.1, 0.1], 1, -1e4, 12);
+      rail.push(V3(p.x, yb + 0.92, p.z));
+    }
+    for (let i = 0; i < rail.length - 1; i++) {
+      const a = rail[i], b = rail[i + 1], up = V3(0, 0.04, 0);
+      metal.quad(a, b, b.clone().add(up), a.clone().add(up), n, [0, 0], [1, 0], [1, 0.1], [0, 0.1], [0.1, 0.1, 0.1], -1e4);
+      metal.quad(b, a, a.clone().add(up), b.clone().add(up), n.clone().negate(), [0, 0], [1, 0], [1, 0.1], [0, 0.1], [0.1, 0.1, 0.1], -1e4);
+    }
+    DOORS.push({ p: P3(pl, sd, g + rise, 0.6), n: n.clone(), stair: true });
+  }
+  // ---------------- oriels (Erker): a three-sided bay on the first floor, on a tapering corbel, a little sheet roof
+  for (const e of erkers) {
+    const { pl, se, y0, C, col } = e, n = pl.n, H = 2.2, D = 0.7;
+    const wa = acc(C, 'wall', 'b'), ro = acc(C, 'roofSheet', 'b'), gl = acc(C, 'glass', 'b'), fr = acc(C, 'wood', 'b');
+    const O = [[se - 1.1, 0], [se - 0.7, D], [se + 0.7, D], [se + 1.1, 0]];
+    for (let i = 0; i < 3; i++) {
+      const [s0, d0] = O[i], [s1, d1] = O[i + 1];
+      const a = P3(pl, s0, y0, d0), b = P3(pl, s1, y0, d1), c = P3(pl, s1, y0 + H, d1), d = P3(pl, s0, y0 + H, d0);
+      const nn = triNormal(a, b, c);
+      wa.quad(a, b, c, d, nn, [0, 0], [0.7, 0], [0.7, 1.1], [0, 1.1], col, -1e4);
+      // a window in each face
+      const m0 = 0.22, ww = i === 1 ? 0.5 : 0.3, fy0 = y0 + 0.7, fy1 = y0 + 1.85;
+      const lerpP = (t, y) => P3(pl, s0 + (s1 - s0) * t, y, d0 + (d1 - d0) * t + 0.012);
+      const t0 = 0.5 - ww / 2 / Math.max(0.3, Math.hypot(s1 - s0, d1 - d0)) * (i === 1 ? 1.4 : 1), t1 = 1 - t0;
+      gl.quad(lerpP(t0, fy0), lerpP(t1, fy0), lerpP(t1, fy1), lerpP(t0, fy1), nn, [0, 0], [1, 0], [1, 1], [0, 1], [0.03, 0.035, 0.04], -1e4);
+      const fw = 0.05;
+      for (const [ta, tb, ya, yb] of [[t0, t1, fy0 - fw, fy0], [t0, t1, fy1, fy1 + fw], [t0 - 0.03, t0, fy0, fy1], [t1, t1 + 0.03, fy0, fy1], [(t0 + t1) / 2 - 0.01, (t0 + t1) / 2 + 0.01, fy0, fy1]])
+        fr.quad(lerpP(ta, ya).addScaledVector(nn, 0.01), lerpP(tb, ya).addScaledVector(nn, 0.01), lerpP(tb, yb).addScaledVector(nn, 0.01), lerpP(ta, yb).addScaledVector(nn, 0.01), nn, [0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1], [0.88, 0.87, 0.84], -1e4);
+      // the corbel below: from the bay down to the wall
+      const e0 = P3(pl, se + (s0 - se) * 0.35, y0 - 0.85, 0), e1 = P3(pl, se + (s1 - se) * 0.35, y0 - 0.85, 0);
+      wa.quad(e0, e1, b, a, triNormal(e0, e1, b), [0, 0], [0.5, 0], [0.5, 0.5], [0, 0.5], col.map(v => v * 0.92), -1e4);
+      // the roof: from the top of the bay up to the wall
+      const r0 = P3(pl, s0 + (s0 < se ? -0.08 : 0.08) * (i === 0 ? 1 : 0), y0 + H, d0 + 0.08), r1 = P3(pl, s1, y0 + H, d1 + 0.08), w0 = P3(pl, se + (s0 - se) * 1.05, y0 + H + 0.55, 0), w1 = P3(pl, se + (s1 - se) * 1.05, y0 + H + 0.55, 0);
+      ro.quad(r0, r1, w1, w0, triNormal(r0, r1, w1), [0, 0], [0.5, 0], [0.5, 0.2], [0, 0.2], [0.45, 0.45, 0.45], -1e4);
+      if (e.flowers && i === 1) flowerBox(C, pl, { x0: se - 0.6, x1: se + 0.6, y0: y0 + H + 0.12, fs: 0, fb: 0 }, D);
+    }
+  }
+  // ---------------- names painted on the fronts
+  for (const sg of signs) {
+    const t = TX.letterTex(sg.text, '#4a2416'), h = sg.w / 8;
+    const g = new THREE.PlaneGeometry(sg.w, h), mm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    const p = P3(sg.pl, sg.s, sg.y, 0.02); mm.position.copy(p); mm.lookAt(p.clone().add(sg.pl.n)); mm.receiveShadow = true;
+    scene.add(mm);
   }
 
   // ---------------- one opening: reveal, frame and pane / doors
@@ -569,12 +716,29 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
     if (!h.fb || h.fb < 0.1) { const p = P3(pl, (h.x0 + h.x1) / 2, 0, 0.05); box(acc(C, 'metal', 'n'), p.x, h.y0 - 0.03, p.z, w / 2 + 0.06, 0.02, 0.09, Math.atan2(n.x, n.z), [0.45, 0.45, 0.45]); }
     // shutters, opened back against the wall
     if (h.shutters) {
-      const sw = w / 2 + 0.03, sc = shutterFor(h);
+      // two leaves, opened back against the wall: a painted panel (the atlas cell of the house) on a thin board
+      const fs = h.fs || 0, fb = Math.min(h.fb || 0, 0.12), sw = w / 2 + fs + 0.03, sy0 = h.y0 - fb, sy1 = h.y1 + Math.min(h.ft || 0, 0.08), cell = curCell;
       for (const sgn of [-1, 1]) {
-        const s = sgn < 0 ? h.x0 - h.fs - sw / 2 - 0.02 : h.x1 + h.fs + sw / 2 + 0.02, p = P3(pl, s, 0, 0.03);
-        box(acc(C, 'wood', 'n'), p.x, (h.y0 + h.y1) / 2, p.z, sw / 2, ht / 2 + 0.02, 0.022, Math.atan2(n.x, n.z), sc, 1, -1e4, 32);
-        // two rails across (the louvres are in the texture of the wood)
-        for (const fy of [0.25, 0.75]) { const q = P3(pl, s, 0, 0.05); box(acc(C, 'wood', 'n'), q.x, h.y0 + ht * fy, q.z, sw / 2, 0.03, 0.012, Math.atan2(n.x, n.z), sc.map(v => v * 0.75), 1, -1e4, 44); }
+        const s0 = sgn < 0 ? h.x0 - fs - 0.03 - sw : h.x1 + fs + 0.03, s1 = s0 + sw, u0 = cell / 4 + 0.004, u1 = (cell + 1) / 4 - 0.004;
+        const a = P3(pl, s0, sy0, 0.045), b = P3(pl, s1, sy0, 0.045), c = P3(pl, s1, sy1, 0.045), d = P3(pl, s0, sy1, 0.045);
+        acc(C, 'shutter', 'b').quad(a, b, c, d, n, sgn < 0 ? [u1, 0] : [u0, 0], sgn < 0 ? [u0, 0] : [u1, 0], sgn < 0 ? [u0, 1] : [u1, 1], sgn < 0 ? [u1, 1] : [u0, 1], [1, 1, 1], -1e4);
+        const p = P3(pl, (s0 + s1) / 2, 0, 0.022);
+        box(acc(C, 'wood', 'n'), p.x, (sy0 + sy1) / 2, p.z, sw / 2, (sy1 - sy0) / 2, 0.02, Math.atan2(n.x, n.z), [0.25, 0.22, 0.18], 1, -1e4, 48);
+      }
+    }
+    // a painted band around the window (white or grey), with a little gable for some
+    if (h.band) {
+      const fs = h.fs || 0, ft = h.ft || 0, fb = h.fb || 0, bw = h.arcade ? 0.16 : 0.12;
+      const o1 = shape(h.x0 - fs, h.x1 + fs, h.y0 - fb, h.y1 + ft, h.arch, 10), o2 = shape(h.x0 - fs - bw, h.x1 + fs + bw, h.y0 - fb - bw, h.y1 + ft + bw, h.arch, 10);
+      const col = h.band === 'grey' ? [0.5, 0.49, 0.46] : [0.86, 0.85, 0.81], ba = acc(C, 'wall', 'b');
+      for (let i = 0; i < o1.length; i++) {
+        const j = (i + 1) % o1.length;
+        if (h.arcade && i === 0) continue;                       // (no band across the bottom of an arch)
+        ba.quad(P3(pl, o2[i][0], o2[i][1], 0.012), P3(pl, o2[j][0], o2[j][1], 0.012), P3(pl, o1[j][0], o1[j][1], 0.012), P3(pl, o1[i][0], o1[i][1], 0.012), pl.n, [0, 0], [0.2, 0], [0.2, 0.2], [0, 0.2], col, -1e4);
+      }
+      if (h.band === 'pediment') {
+        const yb = h.y1 + ft + bw + 0.05, cx = (h.x0 + h.x1) / 2, hw = (h.x1 - h.x0) / 2 + fs + bw + 0.08;
+        ba.tri(P3(pl, cx - hw, yb, 0.014), P3(pl, cx + hw, yb, 0.014), P3(pl, cx, yb + 0.38, 0.014), pl.n, [0, 0], [0.4, 0], [0.2, 0.3], col, -1e4);
       }
     }
     // a box of geraniums under the window
@@ -610,18 +774,30 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
     fan(acc(C, 'glass', 'n'), pl, P, dd - 0.005, [0.02, 0.02, 0.02]);
   }
 
-  function flowerBox(C, pl, h) {
+  function flowerBox(C, pl, h, dOff = 0) {
     const w = acc(C, 'wood', 'n'), f = acc(C, 'flower', 'n'), yaw = Math.atan2(pl.n.x, pl.n.z);
     const y = h.y0 - (h.fb || 0) - 0.08, s = (h.x0 + h.x1) / 2, bw = (h.x1 - h.x0) / 2 + (h.fs || 0) + 0.1;
-    const p = P3(pl, s, 0, 0.14);
+    const p = P3(pl, s, 0, 0.14 + dOff);
     box(w, p.x, y, p.z, bw, 0.1, 0.11, yaw, [0.4, 0.27, 0.16]);
     const cols = [[0.75, 0.04, 0.05], [0.85, 0.1, 0.12], [0.8, 0.12, 0.35], [0.85, 0.35, 0.45]];
     const col = cols[Math.floor(hash(s, y) * cols.length)];
     for (let i = 0; i < bw * 6; i++) {
-      const ss = s - bw + (i + 0.5) / (bw * 6) * 2 * bw, q = P3(pl, ss, 0, 0.14 + (hash(i, s) - 0.5) * 0.12), yy = y + 0.14 + hash(s, i) * 0.12;
+      const ss = s - bw + (i + 0.5) / (bw * 6) * 2 * bw, q = P3(pl, ss, 0, 0.14 + dOff + (hash(i, s) - 0.5) * 0.12), yy = y + 0.14 + hash(s, i) * 0.12;
       box(f, q.x, yy, q.z, 0.09, 0.07, 0.08, hash(i, y) * 3, hash(i, 3) < 0.45 ? [0.06, 0.2, 0.04] : col, 1, -1e4, 8);
-      if (hash(i, 7) < 0.4) { const q2 = P3(pl, ss, 0, 0.26); box(f, q2.x, yy - 0.2, q2.z, 0.06, 0.12, 0.04, 0, [0.07, 0.22, 0.05], 1, -1e4, 44); }
+      if (hash(i, 7) < 0.4) { const q2 = P3(pl, ss, 0, 0.26 + dOff); box(f, q2.x, yy - 0.2, q2.z, 0.06, 0.12, 0.04, 0, [0.07, 0.22, 0.05], 1, -1e4, 44); }
     }
+  }
+  // one coat of arms of the row (atlas of 16)
+  function armsQuad(C, pl, s, y, size, k) {
+    const c = k % 16, u0 = (c % 4) / 4, u1 = u0 + 0.25, v1 = 1 - Math.floor(c / 4) / 4, v0 = v1 - 0.25;
+    acc(C, 'arms', 'b').quad(P3(pl, s - size / 2, y - size / 2, 0.016), P3(pl, s + size / 2, y - size / 2, 0.016), P3(pl, s + size / 2, y + size / 2, 0.016), P3(pl, s - size / 2, y + size / 2, 0.016), pl.n, [u0, v0], [u1, v0], [u1, v1], [u0, v1], [1, 1, 1], -1e4);
+  }
+  // a painted medallion: a white disc with a grey ring
+  function disc(C, pl, s, y, r) {
+    const a = acc(C, 'wall', 'b'), P = [];
+    for (let k = 0; k < 14; k++) { const an = k / 14 * Math.PI * 2; P.push([s + Math.cos(an) * r, y + Math.sin(an) * r * 1.15]); }
+    fan(a, pl, P.map(([x, yy]) => [s + (x - s) * 1.25, y + (yy - y) * 1.25]), 0.012, [0.55, 0.54, 0.5]);
+    fan(a, pl, P, 0.016, [0.88, 0.87, 0.83]);
   }
   // decal quad in a wall: kind 'surround' (k = 0..2), 'gate', 'sundial', 'arms' (k = 0 Planta, 1 three leagues, 2 Zuoz)
   function decalQuad(C, pl, s0, s1, y0, y1, kind, k) {
@@ -734,5 +910,5 @@ export async function buildTown({ scene, T, groundH, renderer, base, center, rad
     return best;
   }
 
-  return { group, lod, wallDist, collide, rayWalls, SOLIDS, LANDMARKS, DOORS, setClock, stats: { solids: M.length, windows: nWin, segs: SEG.length }, MAT };
+  return { group, lod, wallDist, segs: SEG, collide, rayWalls, SOLIDS, LANDMARKS, DOORS, setClock, stats: { solids: M.length, windows: nWin, segs: SEG.length }, MAT };
 }

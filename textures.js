@@ -307,19 +307,19 @@ export function signTexture(text) {
 // than the sandy joints, b: 0). Stones are elliptical domes along the arcs; the joints are sand, dirt and a little moss.
 export function cobblePBR(N = 1024) {
   const TILE = 2.4, PXM = N / TILE;
-  const ROWS = Math.round(TILE / 0.105), RH = N / ROWS, ARC = N / 2, SAG = RH * 1.25;
+  const ROWS = Math.round(TILE / 0.095), RH = N / ROWS, ARC = N / 2, SAG = RH * 0.6;
   let sd = 991; const r = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
   const stones = [];
   for (let row = 0; row < ROWS; row++) {
     let x = r() * 30;
     while (x < N) {
-      const w = (0.075 + r() * 0.06) * PXM;
+      const w = (0.07 + r() * 0.05) * PXM;
       const cx = x + w / 2, u = ((cx % ARC) / ARC) * 2 - 1;
       const cy = row * RH + SAG * u * u + (r() - 0.5) * 3;
       const ang = Math.atan(2 * SAG * u / ARC * 2) * 0.9 + (r() - 0.5) * 0.25;
       const pal = r();
-      const base = pal < 0.5 ? [0.46, 0.46, 0.45] : pal < 0.7 ? [0.42, 0.44, 0.47] : pal < 0.86 ? [0.5, 0.44, 0.38] : pal < 0.95 ? [0.55, 0.42, 0.37] : [0.72, 0.7, 0.66];
-      const v = 0.6 + r() * 0.38;
+      const base = pal < 0.55 ? [0.6, 0.6, 0.59] : pal < 0.78 ? [0.55, 0.57, 0.6] : pal < 0.9 ? [0.62, 0.58, 0.53] : pal < 0.96 ? [0.48, 0.49, 0.5] : [0.75, 0.74, 0.71];
+      const v = 0.78 + r() * 0.3;
       stones.push({ cx, cy: (cy + N) % N, rx: w / 2 * (0.86 + r() * 0.1), ry: RH / 2 * (0.82 + r() * 0.14), c: Math.cos(ang), s: Math.sin(ang), col: base.map(k => k * v), h: 0.7 + r() * 0.5, rough: 0.5 + r() * 0.25, sp: r() * 1000 });
       x += w * (0.98 + r() * 0.08);
     }
@@ -365,7 +365,7 @@ export function cobblePBR(N = 1024) {
       rough = st.rough - 0.12 * (1 - D[k]) + (n1[k] - 0.5) * 0.1;
     } else {
       const m = n1[k];
-      c = m > 0.72 ? [0.2, 0.25, 0.12] : [0.3 + m * 0.08, 0.27 + m * 0.07, 0.22 + m * 0.05];
+      c = m > 0.8 ? [0.28, 0.3, 0.2] : [0.36 + m * 0.08, 0.35 + m * 0.07, 0.32 + m * 0.05];
       rough = 0.97;
     }
     const ao = 0.45 + 0.55 * Math.min(1, h * 2.2);
@@ -375,4 +375,61 @@ export function cobblePBR(N = 1024) {
   ga.putImageData(ia, 0, 0); go.putImageData(io, 0, 0);
   const t = { map: fromCanvas(ca), normal: normalFrom(Hs, N, 7), orm: fromCanvas(co, false), tile: TILE };
   return t;
+}
+
+// ---------------- shutters (4 cells side by side): green with the painted white sun-star of the Engadin houses,
+// red, blue-grey, brown - louvred lower half, panel above
+export function shutterAtlas() {
+  const W = 128, H = 256, [c, g] = canvas(W * 4, H);
+  const cols = [['#3f6b48', '#2c5034'], ['#a8322a', '#7c2219'], ['#5a6f84', '#43566a'], ['#6a4a30', '#4c3420']];
+  cols.forEach(([a, b], i) => {
+    const x0 = i * W;
+    g.fillStyle = a; g.fillRect(x0, 0, W, H);
+    g.strokeStyle = b; g.lineWidth = 8; g.strokeRect(x0 + 4, 4, W - 8, H - 8);
+    // louvres in the lower half
+    for (let y = H * 0.55; y < H - 12; y += 9) { g.fillStyle = b; g.fillRect(x0 + 12, y, W - 24, 4); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x0 + 12, y + 4, W - 24, 2); }
+    g.strokeStyle = b; g.lineWidth = 4; g.strokeRect(x0 + 14, 16, W - 28, H * 0.5 - 22);
+    if (i === 0) {
+      // the white star / rhomb in the panel
+      const cx = x0 + W / 2, cy = H * 0.27;
+      g.fillStyle = '#efece4'; g.beginPath(); g.moveTo(cx, cy - 40); g.lineTo(cx + 34, cy); g.lineTo(cx, cy + 40); g.lineTo(cx - 34, cy); g.closePath(); g.fill();
+      g.fillStyle = a; g.beginPath(); g.moveTo(cx, cy - 27); g.lineTo(cx + 22, cy); g.lineTo(cx, cy + 27); g.lineTo(cx - 22, cy); g.closePath(); g.fill();
+      g.strokeStyle = '#efece4'; g.lineWidth = 4;
+      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(an) * 18, cy + Math.sin(an) * 18); g.stroke(); }
+      g.fillStyle = '#efece4'; g.beginPath(); g.arc(cx, cy, 5, 0, 6.3); g.fill();
+    }
+  });
+  const t = fromCanvas(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+// ---------------- a row of coats of arms (16 shields, 4 x 4): the families and communes of the Upper Engadine, painted
+export function armsAtlas() {
+  const S = 256, [c, g] = canvas(S * 4, S * 4);
+  const T = ['#b32a2a', '#1d4f9c', '#e6c14a', '#f2efe6', '#1b1a1a', '#2e7a3c'];
+  let s = 31; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  for (let k = 0; k < 16; k++) {
+    const ox = (k % 4) * S, oy = Math.floor(k / 4) * S;
+    g.save(); g.translate(ox, oy);
+    const path = () => { g.beginPath(); g.moveTo(40, 28); g.lineTo(216, 28); g.lineTo(216, 128); g.quadraticCurveTo(216, 210, 128, 236); g.quadraticCurveTo(40, 210, 40, 128); g.closePath(); };
+    g.save(); path(); g.clip();
+    const a = T[Math.floor(r() * 6)], b = T[(Math.floor(r() * 5) + 1 + T.indexOf(a)) % 6];
+    g.fillStyle = a; g.fillRect(0, 0, S, S); g.fillStyle = b;
+    const kind = k % 6;
+    if (kind === 0) g.fillRect(128, 0, 128, S);                                    // per pale
+    else if (kind === 1) g.fillRect(0, 128, S, 128);                               // per fess
+    else if (kind === 2) { g.fillRect(108, 0, 40, S); g.fillRect(0, 100, S, 40); } // a cross
+    else if (kind === 3) { g.beginPath(); g.moveTo(0, 0); g.lineTo(S, S); g.lineTo(S, S - 60); g.lineTo(60, 0); g.fill(); }   // a bend
+    else if (kind === 4) { for (const [x, y] of [[90, 80], [166, 80], [128, 160]]) { g.beginPath(); for (let i = 0; i < 10; i++) { const an = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? 12 : 28; g.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } g.fill(); } }  // stars
+    else { g.beginPath(); g.ellipse(128, 120, 46, 62, 0, 0, 6.3); g.fill(); g.fillStyle = a; g.fillRect(118, 70, 20, 100); }  // a charge
+    g.restore();
+    path(); g.strokeStyle = '#3a2c1c'; g.lineWidth = 9; g.stroke();
+    g.restore();
+  }
+  const t = fromCanvas(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+// ---------------- painted lettering on a facade
+export function letterTex(text, color = '#5a2a1c') {
+  const [c, g] = canvas(1024, 128);
+  g.fillStyle = color; g.font = 'bold 84px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 512, 68);
+  const t = fromCanvas(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }

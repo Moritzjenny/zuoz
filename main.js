@@ -22,7 +22,7 @@ const wrap = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI *
 const MOBILE = matchMedia('(pointer: coarse)').matches;
 const BASE = 'data/zuoz/';
 // the square: the open middle of the Plaz (where the houses stand furthest apart), the Bärenbrunnen in it
-const FOUNTAIN = [-62.5, 31];
+const FOUNTAIN = [-60, 43, 0.436];        // x, z, the direction of the basin's long axis (to the Crusch Alva)
 
 // ---------------- renderer, scene, light
 const canvas = $('game');
@@ -48,8 +48,8 @@ function resize() {
 window.addEventListener('resize', resize); resize();
 
 const SUN_DIR = new THREE.Vector3(170, 340, 230).normalize();       // as on the aerial photos: high, in the south-south-east
-const hemi = new THREE.HemisphereLight('#bcd4f2', '#7a7460', 1.05); scene.add(hemi);
-const sun = new THREE.DirectionalLight('#fff1da', 3.3);
+const hemi = new THREE.HemisphereLight('#c4d8f0', '#a89a80', 1.75); scene.add(hemi);      // (the light thrown back by the bright square and the facades)
+const sun = new THREE.DirectionalLight('#fff1da', 3.0);
 sun.castShadow = true;
 const SH_R = 38;
 sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
@@ -119,7 +119,7 @@ const forest = buildForest({ scene, sunDir: SUN_DIR }, T, { treeLine: 2380, leaf
 forest.setRange(MOBILE ? 900 : 1400, MOBILE ? 140 : 200, MOBILE ? 90 : 150);
 T.setDetail(MOBILE ? 0.5 : 0.4, 20, 1.0);
 const INTER = props.INTER;
-const paving = createPaving({ scene, groundH, town, square: [FOUNTAIN[0], FOUNTAIN[1], 24], core: [FOUNTAIN[0] + 20, FOUNTAIN[1] - 10, 260], mobile: MOBILE });
+const paving = createPaving({ scene, groundH, town, square: [FOUNTAIN[0] - 2, FOUNTAIN[1] - 4, 29], core: [FOUNTAIN[0] + 20, FOUNTAIN[1] - 10, 260], mobile: MOBILE });
 
 // ---------------- the walker
 const hero = createHero();
@@ -225,7 +225,7 @@ function doInteract() {
   if (P.sit) { standUp(); return; }
   if (!it || !P.grounded) return;
   if (it.id === 'fountain') {
-    P.yaw = Math.atan2(it.x - P.pos.x, it.z - P.pos.z); P.drinkT = 2.6;
+    const sp = it.spout || it; P.yaw = Math.atan2(sp.x - P.pos.x, sp.z - P.pos.z); P.drinkT = 2.6;
     audio.gulp(P.pos.x, P.pos.y + 1.5, P.pos.z);
     if (!seenInfo.has('fountain')) { seenInfo.add('fountain'); setTimeout(() => showCard(it.title, it.info), 2700); } else toast('Frisches Brunnenwasser 💧');
   } else if (it.id === 'bench') {
@@ -248,7 +248,31 @@ const _v = new THREE.Vector3();
 function solidsAt(x, z, rad, feet, allowStep) {
   // ground from the solids under (x, z), pushing out of those one cannot step onto
   let g = -1e9;
+  basinIn = false;
   for (const s of town.SOLIDS) {
+    if (s.type === 'basin') {
+      const dx = x - s.x, dz = z - s.z, lx = dx * s.az - dz * s.ax, lz = dx * s.ax + dz * s.az;
+      const ox = Math.abs(lx) - s.hw, oz = Math.abs(lz) - s.hl;
+      if (ox > rad || oz > rad) continue;
+      const ix = Math.abs(lx) - (s.hw - s.rim), iz = Math.abs(lz) - (s.hl - s.rim);
+      if (ix < 0 && iz < 0 && feet < s.top - 0.05) {
+        // in the water: the floor of the basin; its walls hold one in
+        g = Math.max(g, s.floor); basinIn = true;
+        if (feet < s.top - 0.3) {
+          let nlx = Math.max(-(s.hw - s.rim - rad), Math.min(s.hw - s.rim - rad, lx)), nlz = Math.max(-(s.hl - s.rim - rad), Math.min(s.hl - s.rim - rad, lz));
+          P.pos.x = s.x + nlx * s.az + nlz * s.ax; P.pos.z = s.z - nlx * s.ax + nlz * s.az;
+        }
+        continue;
+      }
+      if (feet >= s.top - (allowStep ? 0.05 : 0.05) && ox < 0.05 && oz < 0.05) { g = Math.max(g, s.top); continue; }
+      if (feet < s.top) {
+        // pushed out of the basin's outline
+        let nlx = lx, nlz = lz;
+        if (ox > oz) nlx = Math.sign(lx) * (s.hw + rad); else nlz = Math.sign(lz) * (s.hl + rad);
+        P.pos.x = s.x + nlx * s.az + nlz * s.ax; P.pos.z = s.z - nlx * s.ax + nlz * s.az;
+      }
+      continue;
+    }
     if (s.type === 'circle') {
       const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz);
       if (d > s.r + rad + 0.05) continue;
@@ -277,7 +301,7 @@ function solidsAt(x, z, rad, feet, allowStep) {
   }
   return g;
 }
-let wasGrounded = true, landK = 0, inWater = false;
+let wasGrounded = true, landK = 0, inWater = false, basinIn = false;
 function step(dt, time) {
   // what the player asks for
   let mx = 0, mz = 0;
@@ -324,7 +348,7 @@ function step(dt, time) {
   const gT = groundH(P.pos.x, P.pos.z);
   const gS = solidsAt(P.pos.x, P.pos.z, RAD, P.pos.y, P.grounded);
   const g = Math.max(gT, gS);
-  inWater = gS > gT && gS < gT + 0.6 && town.SOLIDS[0] && Math.hypot(P.pos.x - FOUNTAIN[0], P.pos.z - FOUNTAIN[1]) < 1.85;
+  inWater = basinIn;
   if (P.pos.y <= g + 0.02 && P.vel.y <= 0.01) {
     if (!wasGrounded) { const k = clamp((P.fallFrom - g) / 2 + Math.abs(P.vel.y) / 6, 0.2, 1.2); P.landed = k; audio.land(P.pos.x, P.pos.y, P.pos.z, k); if (inWater) audio.splash(P.pos.x, P.pos.y + 0.6, P.pos.z); }
     // stairs up: smooth; down: keep to the ground while walking
