@@ -1,0 +1,103 @@
+"""Shared helpers for the bake scripts: the Web-Mercator tile frame of the game world and cached downloads."""
+import os, math, time, urllib.request
+import numpy as np
+
+R_EARTH = 6378137.0
+WORLD = 2 * math.pi * R_EARTH
+UA = {'User-Agent': 'Mozilla/5.0 (compatible; terrain-tool)'}
+
+# the maps: LV95 box of the high-resolution core (km), origin of the game world (x = east, z = south, ground metres),
+# and named places (LV95) that end up in meta.json. Choose one with the environment variable MAP.
+MAPS = {
+    'jungfrau': {
+        'core': (2628, 1150, 2648, 1167), 'origin': (46.5935, 7.9090),          # Lauterbrunnen
+        'spots': [('jungfrau', 2640260, 1154440), ('eiger', 2643130, 1158650), ('lz_tal', 2636250, 1158900), ('lauterbrunnen', 2635950, 1160300),
+                  ('wengen', 2637250, 1161600), ('muerren', 2634700, 1156500), ('grindelwald', 2645700, 1163700), ('eigergipfel', 2643440, 1158640),
+                  ('moench', 2642830, 1156510), ('jungfraugipfel', 2640190, 1154070)],
+    },
+    'engadin': {
+        'core': (2787, 1155, 2799, 1171), 'origin': (46.6025, 9.9597),          # Zuoz
+        'spots': [('mezzaun', 2793611, 1160836), ('zuoz', 2793270, 1164217), ('s-chanf', 2795318, 1165366), ('lapunt', 2790900, 1161600), ('madulain', 2791500, 1162600)],
+        # Zuoz as it is built: the solids of swissBUILDINGS3D 2.0 (its tiles) inside this box (world metres: west, north, east, south)
+        'models': {'tiles': ('2023-11_1237-24', '2023-11_1237-42'), 'box': (-900, -900, 1100, 1000)},
+    },
+    'walensee': {
+        'core': (2735, 1217, 2747, 1229), 'origin': (47.1239, 9.3136),          # Walenstadt
+        # Sputnik: the exit on the rim of the Hinterrugg; the Crack: the gorge of the Schattenbach through the wall below (its bed, from the
+        # step at the top to where it opens); Sennhof: the BASE jumpers' field; lz_see: the landing circle on the meadow by the lake
+        'spots': [('hinterrugg', 2741518, 1224192), ('chaeserrugg', 2742090, 1224380), ('sputnik', 2741443, 1224166),
+                  ('sennhof', 2742062, 1221722), ('lz_see', 2741381, 1220744), ('walenstadt', 2742260, 1220900), ('amsee', 2741435, 1221337)],
+    },
+    'dixence': {
+        'core': (2595, 1095, 2603, 1110), 'origin': (46.0806, 7.4039),          # the Grande Dixence dam
+        # the crest of the dam from the end of its western wing to the east abutment; Le Chargeur at its foot
+        'spots': [('dam0', 2596883, 1103202), ('dam1', 2596961, 1103256), ('dam2', 2597066, 1103258.5), ('dam3', 2597441, 1103203.5), ('dam4', 2597573, 1103200.5),
+                  ('chargeur', 2597450, 1103650), ('pralong', 2596700, 1106700)],
+        # the Lac des Dix as in spring, before the melt has filled it: 42 m below the crest (the elevation model has it full)
+        'reservoir': {'at': (2597006, 1100571), 'dam': ('dam0', 'dam1', 'dam2', 'dam3', 'dam4'), 'drop': 42, 'slope': 0.7},
+    },
+}
+MAP = os.environ.get('MAP', 'jungfrau')
+CORE = MAPS[MAP]['core']
+SPOTS = MAPS[MAP]['spots']
+RESERVOIR = MAPS[MAP].get('reservoir')
+MODELS = MAPS[MAP].get('models')
+LAT0, LON0 = MAPS[MAP]['origin']
+K = math.cos(math.radians(LAT0))      # ground metres per mercator metre
+
+
+def merc(lon, lat):
+    return (np.radians(lon) * R_EARTH, np.log(np.tan(np.pi / 4 + np.radians(lat) / 2)) * R_EARTH)
+
+
+def unmerc(mx, my):
+    return (np.degrees(mx / R_EARTH), np.degrees(2 * np.arctan(np.exp(my / R_EARTH)) - np.pi / 2))
+
+
+MX0, MY0 = [float(v) for v in merc(LON0, LAT0)]
+
+
+def tile_size(z):          # mercator metres
+    return WORLD / (1 << z)
+
+
+def tile_origin(z, tx, ty):  # mercator coordinates of the north-west corner
+    s = tile_size(z)
+    return (-WORLD / 2 + tx * s, WORLD / 2 - ty * s)
+
+
+def tile_of(z, mx, my):
+    s = tile_size(z)
+    return (int((mx + WORLD / 2) // s), int((WORLD / 2 - my) // s))
+
+
+def get(url, tries=4, timeout=90):
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 404):
+                return None
+            if i == tries - 1:
+                raise
+        except Exception:
+            if i == tries - 1:
+                raise
+        time.sleep(1.5 ** i)
+
+
+def cached(cache, name, url):
+    p = os.path.join(cache, name)
+    if os.path.exists(p):
+        return open(p, 'rb').read() if os.path.getsize(p) else None
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    b = get(url)
+    with open(p + '.part', 'wb') as f:
+        f.write(b or b'')
+    os.replace(p + '.part', p)
+    return b
+
+
+def wmts_url(z, x, y, layer='ch.swisstopo.swissimage'):
+    return f'https://wmts.geo.admin.ch/1.0.0/{layer}/default/current/3857/{z}/{x}/{y}.jpeg'
